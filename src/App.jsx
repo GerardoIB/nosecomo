@@ -1,15 +1,14 @@
 import { useState, useEffect } from 'react'
 import './App.css'
 
-// CONFIGURACIÓN DE LA API
 const API_URL = 'http://localhost:3001/api/telefono';
 
-// TEXTOS FÁCILMENTE EDITABLES - Cambia aquí lo que necesites
 const TEXTOS = {
   titulo: "Mi Número",
   subtitulo: "Porque quiero que puedas contactarme cuando quieras",
-  placeholder: "Ingresa tu número",
-  boton: "Guardar Número",
+  placeholderNombre: "Tu nombre",
+  placeholderTelefono: "Tu número de teléfono",
+  boton: "Guardar",
   mensajeExito: "¡Listo! Ya pueden contactarte",
   editable: "Editar",
   copiar: "Copiar",
@@ -18,25 +17,22 @@ const TEXTOS = {
 }
 
 function App() {
-  const [numero, setNumero] = useState('')
-  const [numeroGuardado, setNumeroGuardado] = useState(null)
+  const [nombre, setNombre] = useState('')
+  const [telefono, setTelefono] = useState('')
+  const [datosGuardados, setDatosGuardados] = useState(null) // { nombre, telefono }
   const [modoEdicion, setModoEdicion] = useState(true)
   const [copiado, setCopiado] = useState(false)
   const [cargando, setCargando] = useState(true)
 
-  // Cargar número al iniciar
-  useEffect(() => {
-    fetchNumero()
-  }, [])
+  useEffect(() => { fetchDatos() }, [])
 
-  const fetchNumero = async () => {
+  const fetchDatos = async () => {
     try {
       setCargando(true)
       const response = await fetch(API_URL)
       const data = await response.json()
-
-      if (data.numero) {
-        setNumeroGuardado(data.numero)
+      if (data.telefono) {
+        setDatosGuardados({ nombre: data.nombre, telefono: data.telefono })
         setModoEdicion(false)
       }
     } catch (error) {
@@ -46,59 +42,50 @@ function App() {
     }
   }
 
-  const guardarNumero = async () => {
-    if (!numero.trim()) return
+  const payload = () => ({ nombre: nombre.trim(), telefono: telefono.trim() })
+  const camposValidos = () => nombre.trim() && telefono.trim()
 
+  const guardarDatos = async () => {
+    if (!camposValidos()) return
     try {
-      const response = await fetch(API_URL, {
+      const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero: numero.trim() })
+        body: JSON.stringify(payload())
       })
-
-      const data = await response.json()
-
+      const data = await res.json()
       if (data.success) {
-        setNumeroGuardado(numero.trim())
-        setNumero('')
-        setModoEdicion(false)
+        setDatosGuardados({ nombre: data.nombre, telefono: data.telefono })
+        setNombre(''); setTelefono(''); setModoEdicion(false)
       }
-    } catch (error) {
-      console.error('Error al guardar:', error)
-      alert(TEXTOS.error)
-    }
+    } catch { alert(TEXTOS.error) }
   }
 
-  const actualizarNumero = async () => {
-    if (!numero.trim()) return
-
+  const actualizarDatos = async () => {
+    if (!camposValidos()) return
     try {
-      const response = await fetch(API_URL, {
+      const res = await fetch(API_URL, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero: numero.trim() })
+        body: JSON.stringify(payload())
       })
-
-      const data = await response.json()
-
+      const data = await res.json()
       if (data.success) {
-        setNumeroGuardado(numero.trim())
-        setNumero('')
-        setModoEdicion(false)
+        setDatosGuardados({ nombre: data.nombre, telefono: data.telefono })
+        setNombre(''); setTelefono(''); setModoEdicion(false)
       }
-    } catch (error) {
-      console.error('Error al actualizar:', error)
-      alert(TEXTOS.error)
-    }
+    } catch { alert(TEXTOS.error) }
   }
 
   const copiarAlPortapapeles = () => {
-    if (numeroGuardado) {
-      navigator.clipboard.writeText(numeroGuardado)
+    if (datosGuardados?.telefono) {
+      navigator.clipboard.writeText(datosGuardados.telefono)
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2000)
     }
   }
+
+  const handleSubmit = () => datosGuardados ? actualizarDatos() : guardarDatos()
 
   if (cargando) {
     return (
@@ -143,21 +130,30 @@ function App() {
           <div className="formulario">
             <div className="input-container">
               <input
-                type="tel"
+                type="text"
                 className="input-numero"
-                placeholder={TEXTOS.placeholder}
-                value={numero}
-                onChange={(e) => setNumero(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && (numeroGuardado ? actualizarNumero() : guardarNumero())}
+                placeholder={TEXTOS.placeholderNombre}
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
               />
               <div className="input-line"></div>
             </div>
 
-            <button
-              className="boton-guardar"
-              onClick={numeroGuardado ? actualizarNumero : guardarNumero}
-            >
-              <span>{numeroGuardado ? 'Actualizar' : TEXTOS.boton}</span>
+            <div className="input-container">
+              <input
+                type="tel"
+                className="input-numero"
+                placeholder={TEXTOS.placeholderTelefono}
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+              />
+              <div className="input-line"></div>
+            </div>
+
+            <button className="boton-guardar" onClick={handleSubmit}>
+              <span>{datosGuardados ? 'Actualizar' : TEXTOS.boton}</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
@@ -165,8 +161,12 @@ function App() {
           </div>
         ) : (
           <div className="resultado">
+            {datosGuardados?.nombre && (
+              <p className="nombre-mostrado">{datosGuardados.nombre}</p>
+            )}
+
             <div className="numero-mostrado" onClick={copiarAlPortapapeles}>
-              <span className="numero-texto">{numeroGuardado}</span>
+              <span className="numero-texto">{datosGuardados?.telefono}</span>
               <div className="copiar-icono">
                 {copiado ? (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -191,9 +191,7 @@ function App() {
         )}
       </div>
 
-      <footer className="footer">
-        Hecho con <span className="corazon">♥</span> para ti
-      </footer>
+    
     </div>
   )
 }
